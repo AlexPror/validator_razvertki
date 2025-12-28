@@ -52,6 +52,8 @@ tests/*.png
 tests/analyzed_*.png
 tests/binary_*.png
 tests/*.bak
+tests/*.dxf
+!tests/test_sample.dxf
 
 # Validation results
 validation_results/
