@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Project specific
+*.log
+*.txt
+!requirements.txt
+validation_log.txt
+analysis_report.txt
+
+# Test files and results
+tests/ZVD.TURBO.80.230.2000 (исходник)/
+tests/*.png
+tests/analyzed_*.png
+tests/binary_*.png
+tests/*.bak
+
+# Validation results
+validation_results/
+combined_*.dxf
+*.html
+!templates/*.html
+
+# Environment variables
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.temp
+*_cache/
+
+# YOLO models cache
+*.pt
+*.onnx
+models/
+
+# EasyOCR models cache
+.easyocr/
+
+# Database (если будет использоваться)
+*.db
+*.sqlite
+

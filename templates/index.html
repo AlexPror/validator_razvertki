@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Валидатор Чертежей</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📐 Валидатор Чертежей</h1>
+            <p>Проверка соответствия CDW чертежей и DXF разверток</p>
+        </div>
+
+        <form id="validationForm" action="/ui/validate" method="post">
+            <div class="form-group">
+                <label for="folder_path">Папка с чертежами и развертками:</label>
+                <div class="folder-input-group">
+                    <input 
+                        type="text" 
+                        id="folder_path" 
+                        name="folder_path" 
+                        placeholder="C:\путь\к\папке\с\чертежами"
+                        required
+                    >
+                    <button type="button" onclick="selectFolder()">Выбрать папку</button>
+                </div>
+                <div class="info-box">
+                    <p>📁 В папке должны находиться:</p>
+                    <ul style="margin: 10px 0; padding-left: 20px;">
+                        <li><strong>CDW файлы</strong> (чертежи деталей, БЕЗ слова "развертка")</li>
+                        <li><strong>DXF файлы</strong> (развертки для лазерной резки)</li>
+                    </ul>
+                    <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
+                        Система извлечет геометрию разверток из CDW и DXF файлов, 
+                        наложит их друг на друга (белый = CDW, зеленый = DXF) 
+                        и создаст объединенный DXF файл для визуального контроля.
+                    </p>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="validateBtn">
+                ▶ Создать объединенный DXF
+            </button>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill"></div>
+            </div>
+
+            <div class="status-message" id="statusMessage"></div>
+        </form>
+
+        <div class="footer">
+            <p>Версия 2.0.0 | API доступен на <a href="/docs" target="_blank">/docs</a></p>
+        </div>
+    </div>
+
+    <script>
+        // Выбор папки через проводник Windows
+        function selectFolder() {
+            // В веб-браузере нельзя напрямую выбрать папку, 
+            // поэтому пользователь вводит путь вручную или использует API
+            const path = prompt('Введите путь к папке:\n\nПример: C:\\Users\\Имя\\Documents\\Проект');
+            if (path) {
+                document.getElementById('folder_path').value = path;
+            }
+        }
+
+        // Обработка формы
+        document.getElementById('validationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('validateBtn');
+            const progressBar = document.getElementById('progressBar');
+            const statusMessage = document.getElementById('statusMessage');
+            
+            // Показываем прогресс
+            btn.disabled = true;
+            btn.textContent = '⏳ Выполняется валидация...';
+            progressBar.classList.add('active');
+            statusMessage.className = 'status-message';
+            statusMessage.textContent = '';
+            
+            // Отправляем форму
+            const formData = new FormData(this);
+            fetch('/ui/validate', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (response.ok) {
+                    // Проверяем тип ответа
+                    const contentType = response.headers.get('content-type');
+                    if (contentType && contentType.includes('text/html')) {
+                        // Если это HTML (страница результатов), перенаправляем на неё
+                        return response.text().then(html => {
+                            // Открываем результат в текущем окне
+                            document.open();
+                            document.write(html);
+                            document.close();
+                            return null; // Не нужно показывать сообщение, т.к. уже перенаправили
+                        });
+                    } else {
+                        // Если это JSON, обрабатываем как обычно
+                        return response.json();
+                    }
+                }
+                throw new Error('Ошибка валидации');
+            })
+            .then(data => {
+                if (data === null) {
+                    // Уже перенаправлено на страницу результатов
+                    return;
+                }
+                
+                // Обновляем статус
+                statusMessage.className = 'status-message success';
+                statusMessage.textContent = '✅ Валидация завершена!';
+            })
+            .catch(error => {
+                statusMessage.className = 'status-message error';
+                statusMessage.textContent = '❌ Ошибка: ' + error.message;
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = '▶ Запустить валидацию';
+                progressBar.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>
+

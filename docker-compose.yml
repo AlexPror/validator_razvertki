@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  validator-api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+      - ./temp:/app/temp
+      # Монтируем папку с CDW/DXF файлами (если нужно)
+      - ./test_files:/app/test_files:ro
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - YOLO_ENABLED=true
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+

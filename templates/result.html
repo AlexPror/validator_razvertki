@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Результаты валидации</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+        .stat-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-card h3 {
+            font-size: 2em;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        .stat-card p {
+            color: #666;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>✅ Валидация завершена</h1>
+            <p>Результаты проверки чертежей</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <p>Всего проверено</p>
+                <h3>{{ results|length }}</h3>
+            </div>
+            <div class="stat-card">
+                <p>Идеально совпало</p>
+                <h3 style="color: #28a745;">
+                    {{ results|selectattr('status', 'equalto', 'perfect_match')|list|length }}
+                </h3>
+            </div>
+            <div class="stat-card">
+                <p>Смещено</p>
+                <h3 style="color: #ff9800;">
+                    {{ results|selectattr('status', 'in', ['shifted_holes', 'shifted_geometry'])|list|length }}
+                </h3>
+            </div>
+            <div class="stat-card">
+                <p>Проблемы</p>
+                <h3 style="color: #dc3545;">
+                    {{ results|rejectattr('status', 'in', ['perfect_match', 'shifted_holes', 'shifted_geometry'])|list|length }}
+                </h3>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            {% if report_path %}
+            <a href="file://{{ report_path }}" target="_blank">📄 Открыть HTML отчет</a>
+            {% endif %}
+            {% if dxf_path %}
+            <a href="/ui/download/{{ dxf_path }}" class="secondary" download>📐 Скачать DXF файл</a>
+            {% else %}
+            <span class="status-message error" style="display: inline-block; padding: 12px 24px;">
+                ⚠️ DXF файл не создан
+                {% if dxf_error %}
+                <br><small>{{ dxf_error }}</small>
+                {% endif %}
+            </span>
+            {% endif %}
+        </div>
+
+        <div class="results-container">
+            <h2>Детальные результаты</h2>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>№</th>
+                        <th>CDW файл</th>
+                        <th>DXF файл</th>
+                        <th>Статус</th>
+                        <th>Габариты CDW</th>
+                        <th>Габариты DXF</th>
+                        <th>Распознанный текст</th>
+                        <th>Совпало</th>
+                        <th>Смещено</th>
+                        <th>Не хватает</th>
+                        <th>Лишние</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ result.cdw_file }}</td>
+                        <td>{{ result.dxf_file }}</td>
+                        <td>
+                            {% if result.status == 'perfect_match' %}
+                                <span class="status-badge ok">✅ Идеальное совпадение</span>
+                            {% elif result.status == 'shifted_holes' or result.status == 'shifted_geometry' %}
+                                <span class="status-badge warning">
+                                    {% if result.geometry_shifted %}
+                                        ⚠️ Смещенная геометрия
+                                    {% else %}
+                                        ⚠️ Смещенные отверстия
+                                    {% endif %}
+                                </span>
+                            {% elif result.status == 'missing_holes' %}
+                                <span class="status-badge error">❌ Не хватает отверстий</span>
+                            {% elif result.status == 'extra_holes' %}
+                                <span class="status-badge error">❌ Лишние отверстия</span>
+                            {% else %}
+                                <span class="status-badge error">⚠️ {{ result.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if result.cdw_dimensions %}
+                                {{ "%.1f"|format(result.cdw_dimensions.width) }} × {{ "%.1f"|format(result.cdw_dimensions.height) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if result.dxf_dimensions %}
+                                {{ "%.1f"|format(result.dxf_dimensions.width) }} × {{ "%.1f"|format(result.dxf_dimensions.height) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if result.recognized_text %}
+                                <span style="font-size: 0.9em; color: #555;" title="Распознанный текст из полилиний">
+                                    {{ result.recognized_text[:50] }}{% if result.recognized_text|length > 50 %}...{% endif %}
+                                </span>
+                            {% else %}
+                                <span style="color: #999;">-</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ result.matched_count or 0 }}</td>
+                        <td>
+                            {% if result.geometry_shifted %}
+                                <span style="color: #ff9800;" title="Смещенная геометрия (макс. {{ result.max_shift|default(0) }}мм)">
+                                    ⚠️ Геометрия
+                                </span>
+                            {% elif result.shifted_count and result.shifted_count > 0 %}
+                                <span style="color: #ff9800;">{{ result.shifted_count }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if result.missing_count and result.missing_count > 0 %}
+                                <span style="color: #dc3545;">{{ result.missing_count }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if result.extra_count and result.extra_count > 0 %}
+                                <span style="color: #dc3545;">{{ result.extra_count }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
+
