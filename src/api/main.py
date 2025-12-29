@@ -345,7 +345,12 @@ async def validate_from_ui(
     request: Request,
     folder_path: str = Form(...),
     auto_open: bool = Form(False),
-    validate_3d: bool = Form(False)
+    validate_3d: bool = Form(False),
+    convector_height: Optional[float] = Form(None),
+    convector_width: Optional[float] = Form(None),
+    convector_length: Optional[float] = Form(None),
+    project_name: Optional[str] = Form(None),
+    order_number: Optional[str] = Form(None)
 ):
     """Обработка валидации из веб UI"""
     
@@ -359,18 +364,26 @@ async def validate_from_ui(
         )
     
     try:
-        # Ищем файлы в зависимости от типа валидации
-        cdw_files = list(Path(folder_path).glob("*.cdw"))
+        # РЕКУРСИВНЫЙ ПОИСК: Ищем файлы во всех вложенных папках
+        # Это позволяет находить файлы в проектах с несколькими размерами конвекторов
+        folder_path_obj = Path(folder_path)
         
-        # Проверяем наличие файлов
-        dxf_files = list(Path(folder_path).rglob("*.dxf"))
+        # Ищем CDW файлы рекурсивно (как и DXF)
+        cdw_files = list(folder_path_obj.rglob("*.cdw"))
+        
+        # Ищем DXF файлы рекурсивно
+        dxf_files = list(folder_path_obj.rglob("*.dxf"))
+        
+        # Исключаем файлы из папки validation_results (результаты предыдущих запусков)
+        cdw_files = [f for f in cdw_files if 'validation_results' not in str(f)]
+        dxf_files = [f for f in dxf_files if 'validation_results' not in str(f)]
         
         if not cdw_files:
             return templates.TemplateResponse(
                 "error.html",
                 {
                     "request": request,
-                    "error": "В папке не найдены CDW файлы (чертежи деталей)"
+                    "error": f"В папке и всех подпапках не найдены CDW файлы (чертежи деталей). Проверено: {folder_path}"
                 }
             )
         
@@ -379,7 +392,7 @@ async def validate_from_ui(
                 "error.html",
                 {
                     "request": request,
-                    "error": "В папке не найдены DXF файлы (развертки)"
+                    "error": f"В папке и всех подпапках не найдены DXF файлы (развертки). Проверено: {folder_path}"
                 }
             )
         
@@ -401,23 +414,47 @@ async def validate_from_ui(
             
             combined_dxf_path = reports_dir / "combined_unfoldings.dxf"
             
-            # Находим CDW файлы (чертежи деталей, БЕЗ слова "развертка") и DXF файлы (развертки)
-            cdw_drawing_files = [f for f in cdw_files if 'развертка' not in f.stem.lower()]
-            # Исключаем файлы из папки validation_results (результаты предыдущих запусков)
-            dxf_unfolding_files = [
-                f for f in Path(folder_path).rglob("*.dxf")
-                if 'validation_results' not in str(f) and f.name != 'combined_unfoldings.dxf'
-            ]
+            # Находим CDW файлы (чертежи деталей, БЕЗ ключевого слова развертки)
+            # cdw_files и dxf_files уже найдены рекурсивно выше, исключаем только combined_unfoldings.dxf
+            unfolding_keyword = settings.unfolding_keyword.lower()
+            cdw_drawing_files = [f for f in cdw_files if unfolding_keyword not in f.stem.lower()]
+            dxf_unfolding_files = [f for f in dxf_files if f.name != 'combined_unfoldings.dxf']
             
             logger.info(f"Генерация объединенного DXF с наложением разверток:")
             logger.info(f"  CDW чертежей (без разверток): {len(cdw_drawing_files)}")
             logger.info(f"  DXF разверток: {len(dxf_unfolding_files)}")
             
+            # Проверяем, найдены ли размеры конвектора в пути
+            # Если нет - используем вручную введенные параметры или запрашиваем их
+            from convector_validator import ConvectorValidator
+            convector_dims = ConvectorValidator.parse_convector_dimensions(
+                folder_path,
+                manual_height=convector_height,
+                manual_width=convector_width,
+                manual_length=convector_length
+            )
+            
+            # Если размеры не найдены и не введены вручную - возвращаем форму для ввода
+            if not convector_dims:
+                return templates.TemplateResponse(
+                    "convector_input.html",
+                    {
+                        "request": request,
+                        "folder_path": folder_path,
+                        "project_name": project_name or "",
+                        "order_number": order_number or ""
+                    }
+                )
+            
             result = overlay_generator.generate_combined_unfolding_dxf(
                 cdw_files=cdw_drawing_files,
                 dxf_files=dxf_unfolding_files,
                 output_path=str(combined_dxf_path),
-                match_by_number=True  # Учитывать номер в начале названия
+                match_by_number=True,  # Учитывать номер в начале названия
+                folder_path=folder_path,
+                manual_height=convector_height,
+                manual_width=convector_width,
+                manual_length=convector_length
             )
             
             if not result.get('success'):

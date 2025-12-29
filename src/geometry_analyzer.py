@@ -16,7 +16,18 @@ except ImportError:
 class GeometryAnalyzer:
     """Анализатор для сравнения геометрии с допуском"""
     
-    TOLERANCE = 4.0  # мм - допуск для учета погрешностей выравнивания и экспорта (увеличено для лучшего сопоставления)
+    # TOLERANCE вынесен в конфиг через get_settings().shift_tolerance
+    # Оставляем здесь для обратной совместимости, но рекомендуется использовать settings
+    TOLERANCE = 4.0  # мм - допуск для учета погрешностей выравнивания и экспорта
+    
+    @staticmethod
+    def get_tolerance():
+        """Получить допуск из конфига (для универсальности)"""
+        try:
+            from config import get_settings
+            return get_settings().shift_tolerance
+        except:
+            return GeometryAnalyzer.TOLERANCE
     
     @staticmethod
     def compare_circles(circle1: Dict, circle2: Dict) -> bool:

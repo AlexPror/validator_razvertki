@@ -27,6 +27,52 @@
             color: #666;
             margin: 0;
         }
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 20px;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        .results-table {
+            width: 100%;
+            min-width: 1400px; /* Минимальная ширина для корректного отображения всех колонок */
+            border-collapse: collapse;
+        }
+        .results-table th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #dee2e6;
+            font-weight: 600;
+        }
+        .results-table td {
+            padding: 10px;
+            border: 1px solid #dee2e6;
+        }
+        .results-table tbody tr:hover {
+            background: #f8f9fa;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+        .status-badge.ok {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-badge.warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .status-badge.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
     </style>
 </head>
 <body>
@@ -34,6 +80,18 @@
         <div class="header">
             <h1>✅ Валидация завершена</h1>
             <p>Результаты проверки чертежей</p>
+            <div style="background: #e3f2fd; border-left: 4px solid #2196f3; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                <h3 style="margin-top: 0; font-size: 1.1em;">📋 Пояснения по этапам валидации:</h3>
+                <ul style="margin: 10px 0; padding-left: 20px; font-size: 0.95em;">
+                    <li><strong>Этап 1: Отверстия и геометрия</strong> — проверка совпадения количества и расположения отверстий между CDW (чертеж) и DXF (развертка).</li>
+                    <li><strong>Этап 2: Габариты разверток</strong> — проверка размеров развертки относительно расчетных значений на основе параметров конвектора.<br>
+                        <small style="color: #666;">Формулы справедливы для моделей КОМПАС-3D при K-факторе=0.4 и радиусе сгибов r=0.8мм.</small>
+                    </li>
+                </ul>
+                <p style="margin: 10px 0 0 0; font-size: 0.9em; color: #666;">
+                    <strong>Примечание:</strong> Система автоматически определяет ориентацию развертки (может быть повернута на 90°) и выбирает вариант с наименьшими ошибками.
+                </p>
+            </div>
         </div>
 
         <div class="stats-grid">
@@ -42,21 +100,21 @@
                 <h3>{{ results|length }}</h3>
             </div>
             <div class="stat-card">
-                <p>Идеально совпало</p>
+                <p>Этап 1: Отверстия</p>
                 <h3 style="color: #28a745;">
-                    {{ results|selectattr('status', 'equalto', 'perfect_match')|list|length }}
+                    {{ results|selectattr('stage1_validation.status', 'equalto', 'perfect_match')|list|length }} ✓
                 </h3>
             </div>
             <div class="stat-card">
-                <p>Смещено</p>
-                <h3 style="color: #ff9800;">
-                    {{ results|selectattr('status', 'in', ['shifted_holes', 'shifted_geometry'])|list|length }}
+                <p>Этап 2: Габариты</p>
+                <h3 style="color: #28a745;">
+                    {{ results|selectattr('stage2_validation.status', 'equalto', 'valid')|list|length }} ✓
                 </h3>
             </div>
             <div class="stat-card">
-                <p>Проблемы</p>
+                <p>Есть проблемы</p>
                 <h3 style="color: #dc3545;">
-                    {{ results|rejectattr('status', 'in', ['perfect_match', 'shifted_holes', 'shifted_geometry'])|list|length }}
+                    {{ results|rejectattr('status', 'equalto', 'perfect_match')|list|length }}
                 </h3>
             </div>
         </div>
@@ -79,102 +137,184 @@
 
         <div class="results-container">
             <h2>Детальные результаты</h2>
-            <table class="results-table">
-                <thead>
-                    <tr>
-                        <th>№</th>
-                        <th>CDW файл</th>
-                        <th>DXF файл</th>
-                        <th>Статус</th>
-                        <th>Габариты CDW</th>
-                        <th>Габариты DXF</th>
-                        <th>Распознанный текст</th>
-                        <th>Совпало</th>
-                        <th>Смещено</th>
-                        <th>Не хватает</th>
-                        <th>Лишние</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for result in results %}
+            
+            {# Группируем результаты по папкам проекта #}
+            {% set grouped_results = {} %}
+            {% for result in results %}
+                {% set folder_name = result.get('project_folder_name', 'Неизвестно') %}
+                {% if folder_name not in grouped_results %}
+                    {% set _ = grouped_results.update({folder_name: []}) %}
+                {% endif %}
+                {% set _ = grouped_results[folder_name].append(result) %}
+            {% endfor %}
+            
+            {% for folder_name, folder_results in grouped_results.items() %}
+            <div style="margin-top: 30px;">
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 20px; border-radius: 8px 8px 0 0; margin-bottom: 0;">
+                    <h3 style="margin: 0; font-size: 1.2em; display: flex; align-items: center; gap: 10px;">
+                        <span>📁</span>
+                        <span>{{ folder_name }}</span>
+                        <span style="font-size: 0.8em; opacity: 0.9; margin-left: auto;">{{ folder_results|length }} {{ 'файл' if folder_results|length == 1 else 'файлов' if folder_results|length < 5 else 'файлов' }}</span>
+                    </h3>
+                </div>
+                <div class="table-wrapper" style="border-top: none;">
+                <table class="results-table" style="margin-top: 0;">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">№</th>
+                            <th rowspan="2">CDW файл</th>
+                            <th rowspan="2">DXF файл</th>
+                            <th colspan="4" style="text-align: center; background: #e3f2fd;">
+                                <strong>Этап 1: Отверстия и геометрия</strong>
+                            </th>
+                            <th colspan="4" style="text-align: center; background: #f3e5f5;">
+                                <strong>Этап 2: Габариты разверток</strong>
+                            </th>
+                            <th rowspan="2">Текст</th>
+                            <th rowspan="2">Общий статус</th>
+                        </tr>
+                        <tr>
+                            <th>Совпало</th>
+                            <th>Смещено</th>
+                            <th>Не хватает</th>
+                            <th>Лишние</th>
+                            <th>CDW размеры</th>
+                            <th>DXF размеры</th>
+                            <th>Проверка конвектора</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in folder_results %}
+                    {% set stage1 = result.get('stage1_validation', {}) %}
+                    {% set stage2 = result.get('stage2_validation', {}) %}
                     <tr>
                         <td>{{ loop.index }}</td>
-                        <td>{{ result.cdw_file }}</td>
-                        <td>{{ result.dxf_file }}</td>
-                        <td>
-                            {% if result.status == 'perfect_match' %}
-                                <span class="status-badge ok">✅ Идеальное совпадение</span>
-                            {% elif result.status == 'shifted_holes' or result.status == 'shifted_geometry' %}
-                                <span class="status-badge warning">
-                                    {% if result.geometry_shifted %}
-                                        ⚠️ Смещенная геометрия
-                                    {% else %}
-                                        ⚠️ Смещенные отверстия
+                        <td>{{ result.cdw_file or '-' }}</td>
+                        <td>{{ result.dxf_file or '-' }}</td>
+                        
+                        {# ЭТАП 1: Отверстия и геометрия #}
+                        <td style="background: #f0f7ff;">
+                            {{ stage1.get('matched_count', 0) }}
+                        </td>
+                        <td style="background: #f0f7ff;">
+                            {% if stage1.get('shifted_count', 0) > 0 %}
+                                <span style="color: #ff9800;">{{ stage1.get('shifted_count', 0) }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        <td style="background: #f0f7ff;">
+                            {% if stage1.get('missing_count', 0) > 0 %}
+                                <span style="color: #dc3545;">{{ stage1.get('missing_count', 0) }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        <td style="background: #f0f7ff;">
+                            {% if stage1.get('extra_count', 0) > 0 %}
+                                <span style="color: #dc3545;">{{ stage1.get('extra_count', 0) }}</span>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        
+                        {# ЭТАП 2: Габариты разверток #}
+                        <td style="background: #faf5ff;">
+                            {% if stage2.get('cdw_dimensions') %}
+                                {{ "%.1f"|format(stage2.cdw_dimensions.width) }} × {{ "%.1f"|format(stage2.cdw_dimensions.height) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td style="background: #faf5ff;">
+                            {% if stage2.get('dxf_dimensions') %}
+                                {{ "%.1f"|format(stage2.dxf_dimensions.width) }} × {{ "%.1f"|format(stage2.dxf_dimensions.height) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td style="background: #faf5ff;">
+                            {% if stage2.get('status') == 'valid' %}
+                                {# Размеры CDW и DXF совпадают - это успех, не показываем проверку конвектора #}
+                                <span style="color: #28a745;">✓ OK</span>
+                                {% if stage2.cdw_dimensions.get('orientation') == 'rotated_90' %}
+                                    <br><small style="color: #666; font-style: italic; font-size: 0.75em;">(повернуто 90°)</small>
+                                {% endif %}
+                            {% elif stage2.get('convector_validation') %}
+                                {# Размеры не совпадают - показываем проверку конвектора #}
+                                {% set conv = stage2.convector_validation %}
+                                {% if conv.get('valid') %}
+                                    <span style="color: #28a745;">✓ OK</span>
+                                    {% if conv.get('warnings') %}
+                                        <br><small style="color: #ff9800;">⚠ {{ conv.warnings|length }} предупреждений</small>
                                     {% endif %}
-                                </span>
-                            {% elif result.status == 'missing_holes' %}
-                                <span class="status-badge error">❌ Не хватает отверстий</span>
-                            {% elif result.status == 'extra_holes' %}
-                                <span class="status-badge error">❌ Лишние отверстия</span>
+                                {% else %}
+                                    {% set error_count = conv.get('errors', [])|length %}
+                                    <span style="color: #dc3545;">✗ {{ error_count }} ошибок</span>
+                                    {% if error_count > 0 %}
+                                        <br><small style="color: #dc3545; font-size: 0.85em;" title="{{ conv.errors|join('; ') }}">
+                                            {{ conv.errors[0][:50] }}{% if conv.errors[0]|length > 50 %}...{% endif %}
+                                        </small>
+                                    {% endif %}
+                                    {% if conv.get('warnings') %}
+                                        <br><small style="color: #ff9800;">⚠ {{ conv.warnings|length }} предупреждений</small>
+                                    {% endif %}
+                                {% endif %}
+                                {% if stage2.cdw_dimensions.get('orientation') == 'rotated_90' %}
+                                    <br><small style="color: #666; font-style: italic; font-size: 0.75em;">(повернуто 90°)</small>
+                                {% endif %}
                             {% else %}
-                                <span class="status-badge error">⚠️ {{ result.status }}</span>
+                                <span style="color: #999;">-</span>
                             {% endif %}
                         </td>
-                        <td>
-                            {% if result.cdw_dimensions %}
-                                {{ "%.1f"|format(result.cdw_dimensions.width) }} × {{ "%.1f"|format(result.cdw_dimensions.height) }}
+                        <td style="background: #faf5ff;">
+                            {% if stage2.get('status') == 'valid' %}
+                                <span class="status-badge ok">✓ OK</span>
+                            {% elif stage2.get('status') == 'dimension_mismatch' %}
+                                <span class="status-badge error">✗ Несоответствие</span>
+                            {% elif stage2.get('status') == 'warning' %}
+                                <span class="status-badge warning">⚠ Предупреждения</span>
+                            {% elif stage2.get('status') == 'not_checked' %}
+                                <span style="color: #999;">-</span>
                             {% else %}
-                                -
+                                <span style="color: #999;">{{ stage2.get('status', '-') }}</span>
                             {% endif %}
                         </td>
-                        <td>
-                            {% if result.dxf_dimensions %}
-                                {{ "%.1f"|format(result.dxf_dimensions.width) }} × {{ "%.1f"|format(result.dxf_dimensions.height) }}
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
+                        
+                        {# Общие поля #}
                         <td>
                             {% if result.recognized_text %}
                                 <span style="font-size: 0.9em; color: #555;" title="Распознанный текст из полилиний">
-                                    {{ result.recognized_text[:50] }}{% if result.recognized_text|length > 50 %}...{% endif %}
+                                    {{ result.recognized_text[:30] }}{% if result.recognized_text|length > 30 %}...{% endif %}
                                 </span>
                             {% else %}
                                 <span style="color: #999;">-</span>
                             {% endif %}
                         </td>
-                        <td>{{ result.matched_count or 0 }}</td>
                         <td>
-                            {% if result.geometry_shifted %}
-                                <span style="color: #ff9800;" title="Смещенная геометрия (макс. {{ result.max_shift|default(0) }}мм)">
-                                    ⚠️ Геометрия
-                                </span>
-                            {% elif result.shifted_count and result.shifted_count > 0 %}
-                                <span style="color: #ff9800;">{{ result.shifted_count }}</span>
+                            {% if result.status == 'perfect_match' %}
+                                <span class="status-badge ok">✅ OK</span>
+                            {% elif result.status == 'dimension_mismatch' %}
+                                <span class="status-badge error">❌ Габариты</span>
+                            {% elif result.status == 'shifted_holes' %}
+                                <span class="status-badge warning">⚠️ Смещено</span>
+                            {% elif result.status == 'missing_holes' %}
+                                <span class="status-badge error">❌ Не хватает</span>
+                            {% elif result.status == 'extra_holes' %}
+                                <span class="status-badge error">❌ Лишние</span>
                             {% else %}
-                                0
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if result.missing_count and result.missing_count > 0 %}
-                                <span style="color: #dc3545;">{{ result.missing_count }}</span>
-                            {% else %}
-                                0
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if result.extra_count and result.extra_count > 0 %}
-                                <span style="color: #dc3545;">{{ result.extra_count }}</span>
-                            {% else %}
-                                0
+                                <span class="status-badge error">⚠️ {{ result.status }}</span>
                             {% endif %}
                         </td>
                     </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+            {% endfor %}
         </div>
-    </div>
 </body>
 </html>
 

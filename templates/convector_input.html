@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ввод параметров конвектора</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📐 Ввод параметров конвектора</h1>
+            <p>Размеры конвектора не найдены в названии папки. Пожалуйста, укажите параметры вручную.</p>
+        </div>
+
+        <form id="convectorForm" action="/ui/validate" method="post">
+            <input type="hidden" name="folder_path" value="{{ folder_path }}">
+            
+            <div class="info-box" style="background-color: #e3f2fd; border-left: 4px solid #2196f3; padding: 15px; margin-bottom: 20px;">
+                <p><strong>ℹ️ Важная информация:</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Валидация справедлива для моделей, выполненных в <strong>КОМПАС-3D</strong></li>
+                    <li>Коэффициент развертки: <strong>k = 0.4</strong></li>
+                    <li>Радиус сгибов: <strong>r = 0.8мм</strong></li>
+                </ul>
+            </div>
+
+            <div class="form-group">
+                <label for="project_name">Наименование проекта (необязательно):</label>
+                <input 
+                    type="text" 
+                    id="project_name" 
+                    name="project_name" 
+                    placeholder="Например: ZVD.TURBO"
+                    value="{{ project_name }}"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="order_number">Номер заказа (необязательно):</label>
+                <input 
+                    type="text" 
+                    id="order_number" 
+                    name="order_number" 
+                    placeholder="Например: А-191125-2"
+                    value="{{ order_number }}"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="convector_height"><strong>Высота конвектора (мм): *</strong></label>
+                <input 
+                    type="number" 
+                    id="convector_height" 
+                    name="convector_height" 
+                    placeholder="80"
+                    step="0.1"
+                    min="0"
+                    required
+                >
+                <small style="color: #666;">Например: 80 для ZVD.TURBO.80.230.2000</small>
+            </div>
+
+            <div class="form-group">
+                <label for="convector_width"><strong>Ширина конвектора (мм): *</strong></label>
+                <input 
+                    type="number" 
+                    id="convector_width" 
+                    name="convector_width" 
+                    placeholder="230"
+                    step="0.1"
+                    min="0"
+                    required
+                >
+                <small style="color: #666;">Например: 230 для ZVD.TURBO.80.230.2000</small>
+            </div>
+
+            <div class="form-group">
+                <label for="convector_length"><strong>Длина конвектора (мм): *</strong></label>
+                <input 
+                    type="number" 
+                    id="convector_length" 
+                    name="convector_length" 
+                    placeholder="2000"
+                    step="0.1"
+                    min="0"
+                    required
+                >
+                <small style="color: #666;">Например: 2000 для ZVD.TURBO.80.230.2000</small>
+            </div>
+
+            <button type="submit" class="btn-primary">
+                ▶ Продолжить валидацию
+            </button>
+        </form>
+
+        <div class="footer">
+            <p><a href="/ui">← Вернуться на главную</a></p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('convectorForm').addEventListener('submit', function(e) {
+            const height = parseFloat(document.getElementById('convector_height').value);
+            const width = parseFloat(document.getElementById('convector_width').value);
+            const length = parseFloat(document.getElementById('convector_length').value);
+            
+            if (isNaN(height) || isNaN(width) || isNaN(length) || height <= 0 || width <= 0 || length <= 0) {
+                e.preventDefault();
+                alert('Пожалуйста, введите корректные положительные значения для всех размеров конвектора.');
+                return false;
+            }
+        });
+    </script>
+</body>
+</html>
+

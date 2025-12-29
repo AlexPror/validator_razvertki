@@ -28,17 +28,67 @@
                     <button type="button" onclick="selectFolder()">Выбрать папку</button>
                 </div>
                 <div class="info-box">
-                    <p>📁 В папке должны находиться:</p>
+                    <p>📁 В папке (и всех подпапках) должны находиться:</p>
                     <ul style="margin: 10px 0; padding-left: 20px;">
                         <li><strong>CDW файлы</strong> (чертежи деталей, БЕЗ слова "развертка")</li>
                         <li><strong>DXF файлы</strong> (развертки для лазерной резки)</li>
                     </ul>
                     <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
+                        <strong>Рекурсивный поиск:</strong> Система автоматически найдет все CDW и DXF файлы во всех вложенных папках проекта.<br>
+                        Файлы с одинаковыми именами из разных папок будут показаны с относительным путем для различения.<br>
                         Система извлечет геометрию разверток из CDW и DXF файлов, 
                         наложит их друг на друга (белый = CDW, зеленый = DXF) 
                         и создаст объединенный DXF файл для визуального контроля.
                     </p>
                 </div>
+            </div>
+
+            <div class="form-group" id="convectorDimensionsGroup" style="display: none;">
+                <label style="font-weight: bold; color: #ff9800;">
+                    ⚠️ Размеры конвектора не найдены автоматически
+                </label>
+                <p style="font-size: 0.9em; color: #666; margin: 5px 0 10px 0;">
+                    Введите размеры конвектора вручную (если они не указаны в названии папки):
+                </p>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 10px;">
+                    <div>
+                        <label for="convector_height" style="display: block; margin-bottom: 5px;">Высота (мм):</label>
+                        <input 
+                            type="number" 
+                            id="convector_height" 
+                            name="convector_height" 
+                            step="0.1"
+                            placeholder="80"
+                            style="width: 100%; padding: 8px;"
+                        >
+                    </div>
+                    <div>
+                        <label for="convector_width" style="display: block; margin-bottom: 5px;">Ширина (мм):</label>
+                        <input 
+                            type="number" 
+                            id="convector_width" 
+                            name="convector_width" 
+                            step="0.1"
+                            placeholder="230"
+                            style="width: 100%; padding: 8px;"
+                        >
+                    </div>
+                    <div>
+                        <label for="convector_length" style="display: block; margin-bottom: 5px;">Длина (мм):</label>
+                        <input 
+                            type="number" 
+                            id="convector_length" 
+                            name="convector_length" 
+                            step="0.1"
+                            placeholder="2000"
+                            style="width: 100%; padding: 8px;"
+                        >
+                    </div>
+                </div>
+                <p style="font-size: 0.85em; color: #888; margin-top: 10px;">
+                    <strong>Примечание:</strong> Формулы проверки справедливы для моделей КОМПАС-3D 
+                    при коэффициенте смещения нейтрального слоя (K-фактор) k=0.4 и радиусе сгибов r=0.8мм
+                </p>
             </div>
 
             <button type="submit" class="btn-primary" id="validateBtn">

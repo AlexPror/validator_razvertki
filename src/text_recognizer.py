@@ -353,7 +353,6 @@ class TextRecognizer:
         # "V-lallS:-5 [ILE80 930" -> "А-191125-2 LITE.80.230"
         if 'V-lall' in cleaned or 'V-lallS' in cleaned or 'ILE' in cleaned:
             # Паттерн: номер проекта в формате А-XXXXXX-2 LITE.XX.XXX
-            import re
             # Ищем паттерны типа V-lallS или похожие
             # Исправляем ILE -> LITE
             cleaned = re.sub(r'\bILE\b', 'LITE', cleaned, flags=re.IGNORECASE)
@@ -376,7 +375,7 @@ class TextRecognizer:
         # Исправляем частые ошибки символов в номерах
         # l (строчная L) часто распознается как 1 или I
         # В контексте номеров заменяем на 1
-        cleaned = re.sub(r'(\d)l(\d)', r'\11\2', cleaned)  # l между цифрами -> 1
+        cleaned = re.sub(r'(\d)l(\d)', r'\g<1>1\2', cleaned)  # l между цифрами -> 1
         cleaned = re.sub(r'^l(\d)', r'1\1', cleaned)  # l в начале номера -> 1
         
         # Убираем лишние пробелы и нормализуем
